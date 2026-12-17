@@ -32,6 +32,9 @@ jobs:
           sed -i 's#<application#<uses-permission android:name="android.permission.CAMERA"/>\n    <uses-permission android:name="android.permission.RECORD_AUDIO"/>\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>\n    <uses-feature android:name="android.hardware.camera" android:required="false"/>\n    <application#' $M
           grep -n "CAMERA" $M
 
+      - name: Ask for camera permission on launch
+        run: cp native/MainActivity.java android/app/src/main/java/com/jeetoo/ai/MainActivity.java
+
       - name: Sync web app
         run: npx cap sync android
 

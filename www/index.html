@@ -27,11 +27,11 @@ html,body{height:100%;margin:0;background:#000;color:#fff;font:13px system-ui,sa
 #ring{position:absolute;width:64px;height:64px;border:2px solid var(--ac);border-radius:50%;margin:-32px;opacity:0;transition:opacity .3s;pointer-events:none}
 #big{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:110px;font-weight:200;pointer-events:none}
 #fl{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .15s}
-#toast{position:absolute;top:96px;left:50%;transform:translateX(-50%);background:var(--gl);padding:8px 14px;border-radius:14px;opacity:0;transition:opacity .3s;max-width:80%;text-align:center;pointer-events:none;z-index:9}
+#toast{position:absolute;top:164px;left:50%;transform:translateX(-50%);background:var(--gl);padding:8px 14px;border-radius:14px;opacity:0;transition:opacity .3s;max-width:80%;text-align:center;pointer-events:none;z-index:9}
 .sheet{position:absolute;left:8px;right:8px;background:rgba(15,15,18,.9);border-radius:16px;padding:10px;display:none;flex-wrap:wrap;gap:6px;z-index:5}
 #pro{bottom:216px;flex-direction:column}#set{top:52px}
 #pro label{display:flex;gap:8px;align-items:center}#pro label span{width:56px}#pro input{flex:1}
-#err{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:30px;background:#000;z-index:8}
+#err[hidden]{display:none}#err{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:30px;background:#000;z-index:8}
 .ov{position:absolute;inset:0;background:#0d0d10;z-index:7;display:none;flex-direction:column}
 #gal{overflow:auto;display:none}
 #gl{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;padding:3px;overflow:auto}
@@ -42,41 +42,69 @@ html,body{height:100%;margin:0;background:#000;color:#fff;font:13px system-ui,sa
 #ep input[type=range]{width:30%}#ep input[type=text]{flex:1;min-width:90px;background:#222;border:0;color:#fff;border-radius:10px;padding:8px}
 #tools{display:flex;gap:6px;padding:6px 8px;overflow-x:auto;scrollbar-width:none}
 #res{position:absolute;left:10px;right:10px;bottom:150px;background:#000d;padding:12px;border-radius:14px;display:none;max-height:35%;overflow:auto;white-space:pre-wrap;z-index:9}
+#ov,#grid{position:absolute;pointer-events:none}
+#cv{touch-action:none}#cv.fit{object-fit:contain}
+#ov{inset:0;width:100%;height:100%;object-fit:cover}#ov.fit{object-fit:contain}
+#hist{position:absolute;left:10px;top:92px;width:128px;height:64px;background:#0008;border-radius:8px;display:none;pointer-events:none}
+#set{max-height:62%;overflow-y:auto}#pro{max-height:42%;overflow-y:auto;flex-wrap:nowrap}
+#pro label{flex:none}
 </style></head><body><div id="app">
-<canvas id="cv"></canvas><div id="grid"></div><div id="lvl"></div><div id="ring"></div><div id="big"></div><div id="fl"></div>
+<canvas id="cv"></canvas><canvas id="ov"></canvas><div id="grid"></div><canvas id="hist" width="128" height="64"></canvas><div id="lvl"></div><div id="ring"></div><div id="big"></div><div id="fl"></div>
 <div class="row" id="top"></div>
 <div class="row" id="badge"><span class="b" id="bd1">🤖 Scene</span><span class="b" id="bd2">● Steady</span><span class="b" id="rt" style="display:none">00:00</span></div>
 <div id="set" class="sheet"></div><div id="pro" class="sheet"></div>
 <div class="row" id="zoom"></div><div class="row" id="modes"></div>
 <div id="bar"><button id="th" aria-label="Gallery"></button><button id="sh" aria-label="Shutter"></button><button id="fp" aria-label="Flip camera">🔄</button></div>
 <div id="toast"></div>
-<div id="err" hidden><div><h2>Camera access needed</h2><p>Allow camera (and microphone) permission and reload. If the preview blocks it, open the published link directly in your browser.</p></div></div>
+<div id="err" hidden><div><h2>Camera access needed</h2><p id="why">Allow camera and microphone permission.</p><button class="b on" onclick="start()">Allow camera</button></div></div>
 <div id="gal" class="ov"><div style="display:flex;justify-content:space-between;padding:10px"><b>Jeetoo Ai Gallery</b><button class="b" onclick="gal_.style.display='none'">✕</button></div><div id="gl"></div></div>
 <div id="ed" class="ov"><div style="display:flex;gap:6px;padding:8px;flex-wrap:wrap"><button class="b" onclick="closeEd()">✕</button><button class="b" onclick="undo()">↶</button><button class="b" onclick="redo()">↷</button><button class="b" id="cmp">Before/After</button><button class="b on" onclick="saveEd()">Save</button><button class="b" onclick="shareEd()">Share</button></div><div id="ew"><canvas id="ec"></canvas></div><div id="ep"></div><div id="tools"></div><div id="res"></div></div>
 </div>
 <script>
 const $=s=>document.querySelector(s),cv=$('#cv'),cx=cv.getContext('2d'),v=document.createElement('video'),gal_=$('#gal');
 v.playsInline=v.muted=true;
-const S={face:'environment',mode:'photo',flash:0,timer:0,grid:0,zoom:1,br:1,hdr:0,steady:1,stab:1,silent:0,raw:0,res:1080,fps:30,audio:1,filter:0,wm:0,burst:0,live:0};
+const S={face:'environment',mode:'photo',flash:0,timer:0,grid:0,zoom:1,br:1,hdr:0,steady:1,stab:1,silent:0,raw:0,res:1080,fps:30,audio:1,filter:0,wm:0,burst:0,live:0,ratio:0,hist:0,peak:0,zebra:0,interval:0,dbl:0,expo:4,trail:0,con:1,sat:1,warm:0,tint:0,vig:0,sharp:0};
+try{Object.assign(S,JSON.parse(localStorage.getItem('jeetoo')||'{}'),{face:'environment',mode:'photo',zoom:1,br:1})}catch(e){}
+const persist=()=>{try{localStorage.setItem('jeetoo',JSON.stringify(S))}catch(e){}};
+const RATIOS=[['Full',0],['4:3',4/3],['1:1',1],['16:9',16/9]];
+let busy=0,locked=0,ghost=null,ivTimer=null,longStop=0;
 let stream,track,caps={},gal=[],ox=0,oy=0,mot=0,yaw=0,lum=128,gyro=0,rec,secs=0,pano=null;
 const FIL=['none','grayscale(1)','sepia(.6) saturate(1.3)','hue-rotate(-15deg) saturate(1.3)','saturate(1.8) contrast(1.1)','contrast(.85) brightness(1.1) saturate(.8)'],FN=['Original','Mono','Warm','Cool','Vivid','Fade'];
 const sleep=ms=>new Promise(r=>setTimeout(r,ms)),cl=c=>{const n=document.createElement('canvas');n.width=c.width;n.height=c.height;n.getContext('2d').drawImage(c,0,0);return n};
 function toast(t){const e=$('#toast');e.textContent=t;e.style.opacity=1;clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.opacity=0,2400)}
+let starting=0;
 async function start(){
- stream&&stream.getTracks().forEach(t=>t.stop());
- const H=S.res,vc={facingMode:S.face,width:{ideal:H*16/9},height:{ideal:H},frameRate:{ideal:S.fps}};
- try{stream=await navigator.mediaDevices.getUserMedia({video:vc,audio:true})}catch(e){try{stream=await navigator.mediaDevices.getUserMedia({video:vc})}catch(e2){$('#err').hidden=false;return}}
- $('#err').hidden=true;v.srcObject=stream;await v.play();track=stream.getVideoTracks()[0];
- caps=track.getCapabilities?track.getCapabilities():{};stream.getAudioTracks().forEach(a=>a.enabled=!!S.audio);buildPro();
+ if(starting)return;starting=1;
+ try{
+  stream&&stream.getTracks().forEach(t=>t.stop());stream=null;
+  const H=S.res,vc={facingMode:S.face,width:{ideal:H*16/9},height:{ideal:H},frameRate:{ideal:S.fps}};
+  try{stream=await navigator.mediaDevices.getUserMedia({video:vc,audio:true})}catch(e){stream=await navigator.mediaDevices.getUserMedia({video:vc})}
+  $('#err').hidden=true;v.srcObject=stream;await v.play();track=stream.getVideoTracks()[0];
+  caps=track.getCapabilities?track.getCapabilities():{};stream.getAudioTracks().forEach(a=>a.enabled=!!S.audio);buildPro();
+ }catch(e){camError(e)}finally{starting=0}
 }
+function camError(e){
+ const n=e&&e.name;
+ $('#why').textContent=!navigator.mediaDevices?'This page can’t use the camera here. Install the APK, or open it from an https link in Chrome.':
+  n=='NotAllowedError'?'Tap “Allow camera” and choose Allow. If no question appears, open phone Settings → Apps → Jeetoo Ai → Permissions and allow Camera and Microphone.':
+  n=='NotReadableError'?'Another app is using the camera. Close it, then try again.':
+  'The camera could not start ('+(n||'unknown error')+').';
+ $('#err').hidden=false}
+/* Restart the camera when the user comes back to the app (e.g. from phone Settings) */
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(!track||track.readyState=='ended'||!stream))start()});
 function draw(){
  if(v.videoWidth){
-  const w=v.videoWidth,h=v.videoHeight;if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}
-  const z=S.zoom*(S.stab?1.07:1)*(S.mode=='macro'?1.6:1),cw=w/z,ch=h/z,mx=(w-cw)/2,my=(h-ch)/2;
+  const vw=v.videoWidth,vh=v.videoHeight;let w=vw,h=vh;const R=RATIOS[S.ratio][1];
+  if(R){const t=vw>=vh?R:1/R;if(vw/vh>t)w=Math.round(vh*t);else h=Math.round(vw/t)}
+  if(!rec&&!pano&&(cv.width!==w||cv.height!==h)){cv.width=w;cv.height=h;layout()}
+  w=cv.width;h=cv.height;
+  const z=S.zoom*(S.stab?1.07:1)*(S.mode=='macro'?1.6:1),cw=w/z,ch=h/z,mx=(vw-cw)/2,my=(vh-ch)/2;
   const sx=mx+Math.max(-mx,Math.min(mx,ox)),sy=my+Math.max(-my,Math.min(my,oy));
   cx.save();if(S.face=='user'){cx.translate(w,0);cx.scale(-1,1)}
   cx.filter=(S.br!=1?`brightness(${S.br}) `:'')+(S.mode=='macro'?'contrast(1.1) saturate(1.2) ':'')+(FIL[S.filter]=='none'?'':FIL[S.filter]);if(cx.filter=='')cx.filter='none';
+  if(S.con!=1||S.sat!=1)cx.filter=(cx.filter=='none'?'':cx.filter+' ')+`contrast(${S.con}) saturate(${S.sat})`;
   cx.drawImage(v,sx,sy,cw,ch,0,0,w,h);cx.restore();cx.filter='none';
+  grade(cx,w,h);
   if(S.mode=='portrait')blurBg(cv,w/90);
  }
  requestAnimationFrame(draw)
@@ -104,13 +132,13 @@ setInterval(()=>{if(!v.videoWidth)return;sk_.drawImage(cv,0,0,40,30);const d=sk_
  $('#bd1').textContent='🤖 '+s;if(s=='Low light'&&!nightHint&&S.mode=='photo'){nightHint=1;toast('Low light — try Night mode')}
 },1200);
 /* ---- UI ---- */
-const TOP=[['flash',()=>['⚡ Off','⚡ On','⚡ Auto'][S.flash],()=>S.flash=(S.flash+1)%3],['timer',()=>'⏱ '+(S.timer?S.timer+'s':'Off'),()=>S.timer=[0,3,5,10][([0,3,5,10].indexOf(S.timer)+1)%4]],['grid',()=>'▦ '+['Off','3×3','Golden'][S.grid],()=>{S.grid=(S.grid+1)%3;$('#grid').className='g'+S.grid}],['hdr',()=>'HDR '+(S.hdr?'On':'Off'),()=>S.hdr^=1],['set',()=>'⚙',()=>{const s=$('#set');s.style.display=s.style.display=='flex'?'none':'flex'}]];
-function top(){$('#top').innerHTML='';TOP.forEach(([k,t,f])=>{const b=document.createElement('button');b.className='b';b.textContent=t();b.onclick=()=>{f();top()};$('#top').append(b)})}
-const SET=[['Tripod steady shutter',()=>S.steady,()=>S.steady^=1],['Stabilization',()=>S.stab,()=>{S.stab^=1;ox=oy=0}],['Burst',()=>S.burst,()=>S.burst^=1],['Live photo',()=>S.live,()=>S.live^=1],['RAW → lossless PNG',()=>S.raw,()=>S.raw^=1],['Silent shutter',()=>S.silent,()=>S.silent^=1],['Audio',()=>S.audio,()=>{S.audio^=1;stream&&stream.getAudioTracks().forEach(a=>a.enabled=!!S.audio)}],['Timestamp watermark',()=>S.wm,()=>S.wm^=1]];
-function setUI(){const s=$('#set');s.innerHTML='';SET.forEach(([t,g,f])=>{const b=document.createElement('button');b.className='b'+(g()?' on':'');b.textContent=t;b.onclick=()=>{f();setUI()};s.append(b)});
- [['Res: '+({2160:'4K',1080:'1080p',720:'720p'})[S.res],()=>{S.res={2160:1080,1080:720,720:2160}[S.res];start()}],['FPS: '+S.fps,()=>{S.fps={24:30,30:60,60:24}[S.fps];start()}],['Filter: '+FN[S.filter],()=>S.filter=(S.filter+1)%6]].forEach(([t,f])=>{const b=document.createElement('button');b.className='b';b.textContent=t;b.onclick=()=>{f();setUI()};s.append(b)})}
-const MODES=[['photo','Photo'],['video','Video'],['portrait','Portrait'],['night','Night'],['pano','Pano'],['macro','Macro'],['pro','Pro'],['doc','Scan'],['slomo','Slo-mo'],['lapse','Timelapse']];
-function modes(){$('#modes').innerHTML='';MODES.forEach(([k,t])=>{const b=document.createElement('button');b.className='b'+(S.mode==k?' on':'');b.textContent=t;b.onclick=()=>{if(rec||pano)return;S.mode=k;$('#pro').style.display=k=='pro'?'flex':'none';modes()};$('#modes').append(b)})}
+const TOP=[['flash',()=>['⚡ Off','⚡ On','⚡ Auto'][S.flash],()=>S.flash=(S.flash+1)%3],['timer',()=>'⏱ '+(S.timer?S.timer+'s':'Off'),()=>S.timer=[0,3,5,10][([0,3,5,10].indexOf(S.timer)+1)%4]],['ratio',()=>'⛶ '+RATIOS[S.ratio][0],()=>{if(rec||pano||busy||ivTimer)return;S.ratio=(S.ratio+1)%4;ghost=null}],['grid',()=>'▦ '+['Off','3×3','Golden'][S.grid],()=>{S.grid=(S.grid+1)%3;$('#grid').className='g'+S.grid}],['hdr',()=>'HDR '+(S.hdr?'On':'Off'),()=>S.hdr^=1],['set',()=>'⚙',()=>{const s=$('#set');s.style.display=s.style.display=='flex'?'none':'flex'}]];
+function topUI(){$('#top').innerHTML='';TOP.forEach(([k,t,f])=>{const b=document.createElement('button');b.className='b';b.textContent=t();b.onclick=()=>{f();topUI();persist();layout()};$('#top').append(b)})}
+const SET=[['Histogram',()=>S.hist,()=>S.hist^=1],['Focus peaking',()=>S.peak,()=>S.peak^=1],['Zebra (overexposure)',()=>S.zebra,()=>S.zebra^=1],['Double exposure',()=>S.dbl,()=>{S.dbl^=1;ghost=null}],['Tripod steady shutter',()=>S.steady,()=>S.steady^=1],['Stabilization',()=>S.stab,()=>{S.stab^=1;ox=oy=0}],['Burst',()=>S.burst,()=>S.burst^=1],['Live photo',()=>S.live,()=>S.live^=1],['RAW → lossless PNG',()=>S.raw,()=>S.raw^=1],['Silent shutter',()=>S.silent,()=>S.silent^=1],['Audio',()=>S.audio,()=>{S.audio^=1;stream&&stream.getAudioTracks().forEach(a=>a.enabled=!!S.audio)}],['Timestamp watermark',()=>S.wm,()=>S.wm^=1]];
+function setUI(){const s=$('#set');s.innerHTML='';SET.forEach(([t,g,f])=>{const b=document.createElement('button');b.className='b'+(g()?' on':'');b.textContent=t;b.onclick=()=>{f();persist();setUI()};s.append(b)});
+ [['Res: '+({2160:'4K',1080:'1080p',720:'720p'})[S.res],()=>{S.res={2160:1080,1080:720,720:2160}[S.res];start()}],['FPS: '+S.fps,()=>{S.fps={24:30,30:60,60:24}[S.fps];start()}],['Filter: '+FN[S.filter],()=>S.filter=(S.filter+1)%6],['Interval: '+(S.interval?S.interval+'s':'Off'),()=>{const o=[0,2,5,10,30];S.interval=o[(o.indexOf(S.interval)+1)%5]}],['Long exposure: '+S.expo+'s',()=>{const o=[2,4,8,15,30];S.expo=o[(o.indexOf(S.expo)+1)%5]}],['Long style: '+(S.trail?'Light trails':'Smooth blur'),()=>S.trail^=1]].forEach(([t,f])=>{const b=document.createElement('button');b.className='b';b.textContent=t;b.onclick=()=>{f();persist();setUI()};s.append(b)})}
+const MODES=[['photo','Photo'],['video','Video'],['portrait','Portrait'],['night','Night'],['long','Long exp'],['pano','Pano'],['macro','Macro'],['pro','Pro'],['doc','Scan'],['slomo','Slo-mo'],['lapse','Timelapse']];
+function modes(){$('#modes').innerHTML='';MODES.forEach(([k,t])=>{const b=document.createElement('button');b.className='b'+(S.mode==k?' on':'');b.textContent=t;b.onclick=()=>{if(rec||pano||busy||ivTimer)return;S.mode=k;ghost=null;$('#pro').style.display=k=='pro'?'flex':'none';modes()};$('#modes').append(b)})}
 const ZS=[.5,1,2,5];function zoomUI(){$('#zoom').innerHTML='';ZS.forEach(z=>{const b=document.createElement('button');b.className='b'+(Math.abs(curZ-z)<.01?' on':'');b.textContent=z+'x';b.onclick=()=>setZoom(z);$('#zoom').append(b)});const r=document.createElement('input');r.type='range';r.min=.6;r.max=1.8;r.step=.05;r.value=S.br;r.title='Exposure';r.style.width='90px';r.oninput=()=>{S.br=+r.value;caps.exposureCompensation&&track.applyConstraints({advanced:[{exposureCompensation:(S.br-1)*caps.exposureCompensation.max}]}).catch(()=>{})};$('#zoom').append('☀',r)}
 let curZ=1;
 async function setZoom(z){if(caps.zoom&&z>=caps.zoom.min&&z<=caps.zoom.max){S.zoom=1;await track.applyConstraints({advanced:[{zoom:z}]}).catch(()=>{});curZ=z}else if(z>=1){if(caps.zoom)await track.applyConstraints({advanced:[{zoom:caps.zoom.min}]}).catch(()=>{});S.zoom=z;curZ=z}else toast('0.5x ultra-wide isn’t exposed by this browser or device');zoomUI()}
@@ -118,10 +146,9 @@ function buildPro(){const p=$('#pro');p.innerHTML='';
  [['ISO','iso',v=>({iso:v})],['Shutter','exposureTime',v=>({exposureMode:'manual',exposureTime:v})],['WB','colorTemperature',v=>({whiteBalanceMode:'manual',colorTemperature:v})],['Focus','focusDistance',v=>({focusMode:'manual',focusDistance:v})]].forEach(([l,k,f])=>{
   const row=document.createElement('label'),c=caps[k];row.innerHTML=`<span>${l}</span>`;
   if(c){const i=document.createElement('input');i.type='range';i.min=c.min;i.max=c.max;i.step=c.step||(c.max-c.min)/100;i.value=c.min;i.oninput=()=>track.applyConstraints({advanced:[f(+i.value)]}).catch(()=>toast(l+' rejected by device'));row.append(i)}else row.append('n/a on this device');p.append(row)});
- const a=document.createElement('button');a.className='b';a.textContent='Auto';a.onclick=()=>track.applyConstraints({advanced:[{exposureMode:'continuous',focusMode:'continuous',whiteBalanceMode:'continuous'}]}).catch(()=>{});p.append(a)}
-cv.onclick=e=>{const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height,g=$('#ring');g.style.left=e.clientX+'px';g.style.top=e.clientY+'px';g.style.opacity=1;setTimeout(()=>g.style.opacity=0,900);
- if(caps.focusMode)track.applyConstraints({advanced:[{focusMode:'single-shot',pointsOfInterest:[{x,y}]}]}).catch(()=>{})};
-$('#fp').onclick=()=>{S.face=S.face=='user'?'environment':'user';start()};
+ const a=document.createElement('button');a.className='b';a.textContent='Auto';a.onclick=()=>track.applyConstraints({advanced:[{exposureMode:'continuous',focusMode:'continuous',whiteBalanceMode:'continuous'}]}).catch(()=>{});p.append(a);gradeUI()}
+function flip(){if(busy||ivTimer)return;locked=0;ghost=null;S.face=S.face=='user'?'environment':'user';start()}
+$('#fp').onclick=flip;
 $('#th').onclick=()=>{buildGal();gal_.style.display='flex'};
 function thumb(){if(gal[0])$('#th').style.backgroundImage=gal[0].type=='photo'?`url(${gal[0].url})`:'none';if(gal[0]&&gal[0].type=='video')$('#th').textContent='▶'}
 function beep(){try{const a=new AudioContext(),o=a.createOscillator();o.frequency.value=1400;o.connect(a.destination);o.start();o.stop(a.currentTime+.05)}catch(e){}}
@@ -138,21 +165,38 @@ function mime(){return['video/mp4;codecs=avc1','video/webm;codecs=vp9,opus','vid
 function recorder(fps,done){const cs=cv.captureStream(fps),a=stream.getAudioTracks()[0];if(a&&S.audio)cs.addTrack(a);const ch=[],r=new MediaRecorder(cs,{mimeType:mime(),videoBitsPerSecond:S.res>=2160?35e6:12e6});r.ondataavailable=e=>e.data.size&&ch.push(e.data);r.onstop=()=>done(new Blob(ch,{type:r.mimeType}));r.start(500);return r}
 function addVid(b,rate){gal.unshift({type:'video',blob:b,url:URL.createObjectURL(b),rate});thumb()}
 async function shoot(){
- if(!DeviceMotionEvent.__asked&&typeof DeviceMotionEvent!='undefined'&&DeviceMotionEvent.requestPermission){DeviceMotionEvent.__asked=1;DeviceMotionEvent.requestPermission().catch(()=>{})}
+ if(typeof DeviceMotionEvent!='undefined'&&!DeviceMotionEvent.__asked&&DeviceMotionEvent.requestPermission){DeviceMotionEvent.__asked=1;DeviceMotionEvent.requestPermission().catch(()=>{})}
+ if(!v.videoWidth)return toast('Camera is not ready');
+ if(ivTimer)return stopInterval();
+ if(S.mode=='long'&&busy){longStop=1;return}
+ if(busy)return;
  if(S.mode=='pano')return panoToggle();
  if(['video','slomo','lapse'].includes(S.mode))return vidToggle();
- for(let i=S.timer;i>0;i--){big(i);await sleep(1000)}big('');
- await waitSteady();
- let f=0;if(S.flash==1||(S.flash==2&&lum<70)){if(caps.torch){await track.applyConstraints({advanced:[{torch:true}]}).catch(()=>{});await sleep(300);f=1}else{$('#fl').style.opacity=1;await sleep(160)}}
+ busy=1;
  try{
-  if(S.mode=='night')await save(await night());
-  else if(S.burst){for(let i=0;i<8;i++){save(snap());await sleep(110)}toast('Burst: 8 photos')}
-  else{const c=snap();if(S.hdr)hdr(c);if(S.mode=='doc'){docScan(c);const it=await save(c);toast('Scanned');ocr(it.c,1)}else{const it=await save(c);if(lap(it.c)<35)toast('⚠ Photo may be blurry — retake?');if(S.live)clip(1500)}}
+  for(let i=S.timer;i>0;i--){big(i);await sleep(1000)}big('');
+  if(S.interval&&S.mode=='photo')return startInterval();
+  await waitSteady();
+  await takeStill();
+ }catch(e){console.error(e);toast('Capture failed')}finally{busy=0;big('')}
+}
+async function takeStill(){
+ let f=0;if(S.mode!='long'&&(S.flash==1||(S.flash==2&&lum<70))){if(caps.torch){await track.applyConstraints({advanced:[{torch:true}]}).catch(()=>{});await sleep(300);f=1}else{$('#fl').style.opacity=1;await sleep(160)}}
+ try{
+  if(S.mode=='long')await save(sharpen(await longExposure()));
+  else if(S.mode=='night')await save(sharpen(await night()));
+  else if(S.burst&&S.mode!='doc'){for(let i=0;i<8;i++){save(sharpen(snap()));await sleep(110)}toast('Burst: 8 photos')}
+  else{const c=S.hdr&&S.mode!='doc'?await hdrShot():snap();
+   if(S.mode=='doc'){docScan(c);const it=await save(c);toast('Scanned');ocr(it.c,1)}
+   else if(S.dbl&&!ghost){ghost=c;toast('First exposure held — frame the second shot')}
+   else{if(ghost){const x=c.getContext('2d');x.globalCompositeOperation='screen';x.drawImage(ghost,0,0,c.width,c.height);x.globalCompositeOperation='source-over';ghost=null}
+    const it=await save(sharpen(c));if(lap(it.c)<35)toast('⚠ Photo may be blurry — retake?');if(S.live)clip(1500)}}
  }finally{if(f)track.applyConstraints({advanced:[{torch:false}]}).catch(()=>{});$('#fl').style.opacity=0}
- if(!S.silent)beep()}
+ if(!S.silent)beep()
+}
 function clip(ms){const r=recorder(S.fps,b=>addVid(b,1));setTimeout(()=>r.stop(),ms)}
 function vidToggle(){
- if(rec){rec.stop();rec=null;clearInterval(secs.i);$('#sh').classList.remove('rec');$('#rt').style.display='none';$('#fp').textContent='🔄';$('#fp').onclick=()=>{S.face=S.face=='user'?'environment':'user';start()};return}
+ if(rec){rec.stop();rec=null;clearInterval(secs.i);$('#sh').classList.remove('rec');$('#rt').style.display='none';$('#fp').textContent='🔄';$('#fp').onclick=flip;return}
  const rate=S.mode=='slomo'?.5:S.mode=='lapse'?8:1;rec=recorder(S.mode=='slomo'?60:S.fps,b=>addVid(b,rate));
  $('#sh').classList.add('rec');secs=0;secs={n:0};const rt=$('#rt');rt.style.display='';secs.i=setInterval(()=>{if(rec&&rec.state=='recording')secs.n++;rt.textContent=(rec&&rec.state=='paused'?'⏸ ':'● ')+String(Math.floor(secs.n/60)).padStart(2,'0')+':'+String(secs.n%60).padStart(2,'0')},1000);
  $('#fp').textContent='⏯';$('#fp').onclick=()=>{rec.state=='recording'?rec.pause():rec.resume()}}
@@ -163,6 +207,90 @@ function panoToggle(){
  else{clearInterval(pano.t);$('#sh').classList.remove('rec');const s=pano.s;pano=null;if(s.length<3)return toast('Pan wider to build a panorama');
   const o=document.createElement('canvas');o.width=s.reduce((a,c)=>a+c.width,0);o.height=s[0].height;let x=0;s.forEach(c=>{o.getContext('2d').drawImage(c,x,0);x+=c.width});save(o);toast('Panorama saved')}}
 $('#sh').onclick=shoot;
+/* ---- Pro tools ---- */
+function grade(x,w,h){
+ if(S.warm||S.tint){x.save();x.globalCompositeOperation='soft-light';
+  if(S.warm){x.globalAlpha=Math.abs(S.warm);x.fillStyle=S.warm>0?'#ff8a00':'#0070ff';x.fillRect(0,0,w,h)}
+  if(S.tint){x.globalAlpha=Math.abs(S.tint);x.fillStyle=S.tint>0?'#ff00c8':'#00ff5a';x.fillRect(0,0,w,h)}x.restore()}
+ if(S.vig){const g=x.createRadialGradient(w/2,h/2,Math.min(w,h)*.3,w/2,h/2,Math.hypot(w,h)/2);g.addColorStop(0,'#0000');g.addColorStop(1,`rgba(0,0,0,${S.vig})`);x.fillStyle=g;x.fillRect(0,0,w,h)}
+}
+function sharpen(c){if(!S.sharp)return c;const x=c.getContext('2d'),w=c.width,h=c.height,d=x.getImageData(0,0,w,h),o=d.data,a=new Uint8ClampedArray(o),k=S.sharp,r=w*4;
+ for(let y=1;y<h-1;y++)for(let i=y*r+4,e=y*r+r-4;i<e;i+=4)for(let j=i;j<i+3;j++)o[j]=a[j]+k*(4*a[j]-a[j-4]-a[j+4]-a[j-r]-a[j+r]);
+ x.putImageData(d,0,0);return c}
+/* HDR: three exposures merged when the camera allows it, tone curve otherwise */
+const userEV=()=>{const e=caps.exposureCompensation;return e?Math.max(e.min,Math.min(e.max,(S.br-1)*e.max)):0};
+async function hdrShot(){
+ const e=caps.exposureCompensation;
+ if(!e||locked){const c=snap();hdr(c);return c}
+ const set=n=>track.applyConstraints({advanced:[{exposureCompensation:Math.max(e.min,Math.min(e.max,n))}]}),shots=[];
+ try{for(const n of[-2,0,2]){await set(userEV()+n);await sleep(450);shots.push(snap())}}
+ catch(err){const c=snap();hdr(c);return c}
+ finally{set(userEV()).catch(()=>{})}
+ toast('HDR: 3 exposures merged');return fuse(shots)}
+function fuse(shots){const d=shots.map(c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data),out=shots[1].getContext('2d').createImageData(shots[1].width,shots[1].height),o=out.data;
+ const W=new Float32Array(256);for(let i=0;i<256;i++)W[i]=Math.exp(-Math.pow(i/255-.5,2)/.08)+.001;
+ for(let i=0;i<o.length;i+=4){let t=0,r=0,g=0,b=0;for(const a of d){const w=W[(a[i]*77+a[i+1]*150+a[i+2]*29)>>8];t+=w;r+=a[i]*w;g+=a[i+1]*w;b+=a[i+2]*w}o[i]=r/t;o[i+1]=g/t;o[i+2]=b/t;o[i+3]=255}
+ shots[1].getContext('2d').putImageData(out,0,0);return shots[1]}
+/* Long exposure: light trails keep the brightest pixel, smooth averages every frame */
+async function longExposure(){
+ const c=snap(),x=c.getContext('2d',{willReadFrequently:true}),end=performance.now()+S.expo*1000;let acc=null,n=0;longStop=0;$('#sh').classList.add('rec');
+ try{do{
+  if(S.trail){x.globalCompositeOperation='lighten';x.drawImage(cv,0,0,c.width,c.height)}
+  else{x.drawImage(cv,0,0,c.width,c.height);const d=x.getImageData(0,0,c.width,c.height).data;if(!acc)acc=new Uint32Array(d.length);for(let i=0;i<d.length;i++)acc[i]+=d[i];n++}
+  big(Math.max(0,Math.ceil((end-performance.now())/1000)));await sleep(S.trail?40:90)
+ }while(performance.now()<end&&!longStop)}finally{$('#sh').classList.remove('rec');big('')}
+ if(acc){const out=x.createImageData(c.width,c.height);for(let i=0;i<acc.length;i++)out.data[i]=acc[i]/n;x.putImageData(out,0,0)}
+ x.globalCompositeOperation='source-over';return c}
+/* Intervalometer */
+function startInterval(){let n=0,working=0;const tick=async()=>{if(working)return;working=1;try{await takeStill();toast(`Interval: ${++n} taken — tap shutter to stop`);if(n>=100)stopInterval()}finally{working=0}};
+ $('#sh').classList.add('rec');ivTimer=setInterval(tick,S.interval*1000);tick()}
+function stopInterval(){clearInterval(ivTimer);ivTimer=null;$('#sh').classList.remove('rec');toast('Interval shooting stopped')}
+/* Live histogram, focus peaking, zebra stripes (preview only, never saved) */
+const ov=$('#ov'),ox_=ov.getContext('2d'),sm=document.createElement('canvas'),smx=sm.getContext('2d',{willReadFrequently:true}),hx=$('#hist').getContext('2d');
+setInterval(()=>{
+ $('#hist').style.display=S.hist?'block':'none';
+ if(!v.videoWidth||!cv.width)return;
+ const w=360,h=Math.round(w*cv.height/cv.width);if(ov.width!==w||ov.height!==h){ov.width=sm.width=w;ov.height=sm.height=h}
+ ox_.clearRect(0,0,w,h);
+ if(ghost){ox_.globalAlpha=.35;ox_.drawImage(ghost,0,0,w,h);ox_.globalAlpha=1}
+ if(!(S.hist||S.peak||S.zebra))return;
+ smx.drawImage(cv,0,0,w,h);const d=smx.getImageData(0,0,w,h).data,L=new Uint8Array(w*h),H=new Uint32Array(64);
+ for(let i=0;i<w*h;i++){L[i]=(d[i*4]*77+d[i*4+1]*150+d[i*4+2]*29)>>8;H[L[i]>>2]++}
+ if(S.peak||S.zebra){const m=smx.createImageData(w,h),o=m.data,phase=(performance.now()/120)|0;
+  for(let y=1;y<h-1;y++)for(let X=1;X<w-1;X++){const i=y*w+X,p=i*4;
+   if(S.peak&&Math.abs(4*L[i]-L[i-1]-L[i+1]-L[i-w]-L[i+w])>60){o[p]=255;o[p+1]=40;o[p+2]=40;o[p+3]=255}
+   else if(S.zebra&&L[i]>244&&((X+y+phase)%8)<4){o[p+3]=220}}
+  const t=document.createElement('canvas');t.width=w;t.height=h;t.getContext('2d').putImageData(m,0,0);ox_.drawImage(t,0,0)}
+ if(S.hist){const top_=Math.max(...H)||1;hx.clearRect(0,0,128,64);hx.fillStyle='#fffc';H.forEach((n,i)=>{const y=Math.sqrt(n/top_)*62;hx.fillRect(i*2,64-y,2,y)});
+  if((H[63])/(w*h)>.03){hx.fillStyle='#f44';hx.fillRect(124,0,4,64)}if(H[0]/(w*h)>.03){hx.fillStyle='#48f';hx.fillRect(0,0,4,64)}}
+},130);
+/* Keep grid and overlay matched to the visible frame */
+function layout(){const fit=!!S.ratio;cv.classList.toggle('fit',fit);ov.classList.toggle('fit',fit);
+ const W=cv.clientWidth,H=cv.clientHeight,g=$('#grid');let w=W,h=H;if(fit&&cv.width){const k=Math.min(W/cv.width,H/cv.height);w=cv.width*k;h=cv.height*k}
+ g.style.cssText=`left:${(W-w)/2}px;top:${(H-h)/2}px;width:${w}px;height:${h}px`}
+addEventListener('resize',layout);
+/* Touch: tap to focus, hold for AE/AF lock, pinch to zoom */
+const pts=new Map();let pinch=null,hold=null,moved=0,lastZ=0;
+const ring=(x,y,keep)=>{const g=$('#ring');g.style.left=x+'px';g.style.top=y+'px';g.style.opacity=1;clearTimeout(ring.t);if(!keep)ring.t=setTimeout(()=>g.style.opacity=0,900)};
+function point(X,Y){const r=cv.getBoundingClientRect(),k=(S.ratio?Math.min:Math.max)(r.width/cv.width,r.height/cv.height),cl_=n=>Math.max(0,Math.min(1,n));
+ let x=cl_((X-r.left-(r.width-cv.width*k)/2)/(cv.width*k));const y=cl_((Y-r.top-(r.height-cv.height*k)/2)/(cv.height*k));if(S.face=='user')x=1-x;return{x,y}}
+const modeOK=(k,m)=>caps[k]&&[].concat(caps[k]).includes(m);
+function lock(on){locked=on;const a={};['exposureMode','focusMode','whiteBalanceMode'].forEach(k=>{const m=on?'manual':'continuous';if(modeOK(k,m))a[k]=m});
+ if(Object.keys(a).length){track.applyConstraints({advanced:[a]}).catch(()=>{});toast(on?'AE/AF locked — tap to release':'AE/AF unlocked')}
+ else{locked=0;if(on)toast('AE/AF lock isn’t available on this camera')}}
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,[e.clientX,e.clientY]);
+ if(pts.size==1){moved=0;hold=setTimeout(()=>{hold=null;moved=1;ring(e.clientX,e.clientY,1);lock(1);if(!locked)$('#ring').style.opacity=0},650)}
+ else{clearTimeout(hold);moved=1;const[a,b]=[...pts.values()];pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1])||1,z:curZ}}};
+cv.onpointermove=e=>{const p=pts.get(e.pointerId);if(!p)return;if(Math.hypot(e.clientX-p[0],e.clientY-p[1])>14){clearTimeout(hold);moved=1}
+ if(pinch&&pts.size==2){pts.set(e.pointerId,[e.clientX,e.clientY]);const[a,b]=[...pts.values()],now=Date.now();if(now-lastZ<60)return;lastZ=now;
+  const lo=caps.zoom&&caps.zoom.min<1?caps.zoom.min:1,hi=Math.max(10,caps.zoom?caps.zoom.max:1);setZoom(Math.round(Math.max(lo,Math.min(hi,pinch.z*Math.hypot(a[0]-b[0],a[1]-b[1])/pinch.d))*10)/10)}};
+cv.onpointerup=cv.onpointercancel=e=>{clearTimeout(hold);const tap=e.type=='pointerup'&&!moved&&pts.size==1;pts.delete(e.pointerId);if(pts.size<2)pinch=null;if(!tap)return;
+ ring(e.clientX,e.clientY);if(locked)return lock(0);if(caps.focusMode)track.applyConstraints({advanced:[{focusMode:'single-shot',pointsOfInterest:[point(e.clientX,e.clientY)]}]}).catch(()=>{})};
+/* Software controls that work on every phone */
+function gradeUI(){const p=$('#pro');const h=document.createElement('label');h.innerHTML='<b>Colour and detail</b>';p.append(h);
+ [['Contrast','con',.6,1.5,1],['Saturate','sat',0,2,1],['Warmth','warm',-.6,.6,0],['Tint','tint',-.5,.5,0],['Vignette','vig',0,.9,0],['Sharpen','sharp',0,.8,0]].forEach(([t,k,a,b])=>{const l=document.createElement('label');l.innerHTML=`<span>${t}</span>`;const i=document.createElement('input');i.type='range';i.min=a;i.max=b;i.step=.05;i.value=S[k];i.oninput=()=>{S[k]=+i.value;persist()};l.append(i);p.append(l)});
+ const r=document.createElement('button');r.className='b';r.textContent='Reset colour';r.onclick=()=>{Object.assign(S,{con:1,sat:1,warm:0,tint:0,vig:0,sharp:0});persist();buildPro()};p.append(r)}
+
 /* ---- Gallery ---- */
 function buildGal(){const g=$('#gl');g.innerHTML='';if(!gal.length)g.innerHTML='<p style="grid-column:1/4;padding:20px">Nothing yet — take a photo or video.</p>';
  gal.forEach(it=>{let e;if(it.type=='photo'){e=document.createElement('img');e.src=it.url;e.onclick=()=>openEd(it)}else{e=document.createElement('video');e.src=it.url;e.controls=true;e.playsInline=true;e.onloadedmetadata=()=>e.playbackRate=it.rate;e.onplay=()=>e.playbackRate=it.rate}g.append(e)})}
@@ -223,5 +351,5 @@ E.onpointerdown=e=>{const[x,y]=pos(e);if(pend){const p=pend;pend=null;op((c,k)=>
  if(mode_=='erase'){eraseAt(x,y);return}if(mode_=='draw'){drawing=cl(cur());const k=drawing.getContext('2d');k.strokeStyle=col;k.lineWidth=drawing.width/120;k.lineCap=k.lineJoin='round';k.beginPath();k.moveTo(x,y);E.setPointerCapture(e.pointerId)}};
 E.onpointermove=e=>{if(!drawing)return;const[x,y]=pos(e),k=drawing.getContext('2d');k.lineTo(x,y);k.stroke();ex.drawImage(drawing,0,0)};
 E.onpointerup=()=>{if(drawing){push(drawing);drawing=0}};
-top();setUI();modes();zoomUI();requestAnimationFrame(draw);start();
+if(S.grid)$('#grid').className='g'+S.grid;topUI();setUI();modes();layout();zoomUI();requestAnimationFrame(draw);start();
 </script></body></html>
